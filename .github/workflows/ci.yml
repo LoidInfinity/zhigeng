@@ -116,11 +116,11 @@ jobs:
         run: |
           chmod +x ./gradlew
           set +e
-          ./gradlew --no-daemon --stacktrace assembleDebug > ../android-build.log 2>&1
+          ./gradlew --no-daemon --console=plain assembleDebug > ../android-build.log 2>&1
           code=$?
           cat ../android-build.log
           if [ "$code" -ne 0 ]; then
-            python3 -c "import pathlib; tail='\n'.join(pathlib.Path('../android-build.log').read_text(errors='replace').splitlines()[-60:]); print('::error title=Android build failed::' + tail.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))"
+            python3 -c "import pathlib; tail='\n'.join(pathlib.Path('../android-build.log').read_text(errors='replace').splitlines()[-100:]); print('::error title=Android build failed::' + tail.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))"
             exit "$code"
           fi
       - name: Rename and checksum APK
