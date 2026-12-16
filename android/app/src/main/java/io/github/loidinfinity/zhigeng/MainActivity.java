@@ -264,7 +264,11 @@ public class MainActivity extends Activity {
             }
             File errorFile = ZhigengConfig.startupErrorFile(this);
             if (errorFile.isFile()) {
-                showStartupError(readFile(errorFile));
+                try {
+                    showStartupError(readFile(errorFile));
+                } catch (IOException readError) {
+                    showStartupError("无法读取启动错误信息：" + readError.getMessage());
+                }
                 return;
             }
             try {
