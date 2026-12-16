@@ -93,11 +93,11 @@ node --check web/sw.js
 | --- | --- |
 | `test` | 在 Ubuntu 和 Windows 上，用 Python 3.11 / 3.12 / 3.13 运行测试，并检查 Python 与 JavaScript 语法 |
 | `package-windows` | 测试通过后构建 Windows 便携版，运行打包版冒烟测试，生成 SHA256，并把 ZIP 和校验文件上传为 Artifact |
-| `release` | 推送 `v*` 标签后创建或更新 GitHub Release，并附上 ZIP 与 SHA256 |
+| `release` | 推送 `v*` 标签后创建或更新 GitHub Release，并附上 ZIP 与 SHA256；`0.x` 版本标记为 Pre-release |
 
 说明：
 
-- 版本标签必须与 `zhigeng/__init__.py` 中的 `__version__` 一致。例如版本为 `1.1.0` 时推送 `v1.1.0`。
+- 版本标签必须与 `zhigeng/__init__.py` 中的 `__version__` 一致。例如版本为 `0.1.0` 时推送 `v0.1.0`。`0.x` 版本会自动标记为 GitHub Pre-release，`1.0.0` 及之后为正式版本。
 - 本仓库使用 SHA-256 Git 对象格式，`actions/checkout` 需要 v6.0.3 或更高版本。
 - Windows 产物名称为 `Zhigeng-<version>-windows-x64.zip`，其中包含 `Zhigeng.exe`、README 和 Python 许可证。
 - 测试失败时，工作流会把单元测试输出的末尾作为 GitHub Annotation 显示。
