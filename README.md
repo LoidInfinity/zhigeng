@@ -17,7 +17,7 @@
 
 知更是一个自托管的个人通知聚合器：你用自然语言描述想关注的事情，AI 将其写成可导入的监控脚本；知更按计划执行、保存状态、抑制重复变化，并把结果送到站内收件箱和你选择的推送渠道。
 
-后端只使用 Python 标准库，前端使用原生 HTML、CSS 和 JavaScript，不需要数据库服务或前端构建流程。它适合希望自己掌握数据和运行环境的个人用户与小团队。
+后端只使用 Python 标准库，前端使用原生 HTML、CSS 和 JavaScript，不需要数据库服务或前端构建流程。它适合希望自己掌握数据和运行环境的个人用户。
 
 ## 目录
 
@@ -106,7 +106,7 @@ Windows x64 便携版从 [Releases](https://github.com/LoidInfinity/zhigeng/rele
 - 内置 Python 运行时，Python 监控脚本不需要另外安装 Python；Node 脚本仍需 Node.js。
 - 便携版未做代码签名，首次运行可能触发系统提示。
 
-如需自行构建，参见 [开发文档](docs/development.md#windows-打包)。
+如果当前还没有可用的 Release，请使用源码或 Docker 运行；也可以按 [开发文档](docs/development.md#windows-打包) 自行构建。
 
 ### 登录
 
