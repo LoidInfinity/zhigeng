@@ -35,7 +35,18 @@ jobs:
           node --check web/app.js
           node --check web/sw.js
       - name: Run unit tests
-        run: python -m unittest discover -s tests -v
+        shell: pwsh
+        run: |
+          $outputFile = Join-Path $env:RUNNER_TEMP "unit-tests.txt"
+          python -m unittest discover -s tests -v *> $outputFile
+          $code = $LASTEXITCODE
+          Get-Content -LiteralPath $outputFile
+          if ($code -ne 0) {
+            $tail = (Get-Content -LiteralPath $outputFile -Tail 40) -join "`n"
+            $annotation = $tail.Replace("%", "%25").Replace("`r", "%0D").Replace("`n", "%0A")
+            Write-Output "::error title=Unit tests failed::$annotation"
+            exit $code
+          }
 
   package-windows:
     name: Package Windows portable
