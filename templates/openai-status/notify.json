@@ -1,0 +1,13 @@
+{
+  "id": "openai-status",
+  "name": "OpenAI 服务状态",
+  "version": "1.0.0",
+  "description": "关注 OpenAI / ChatGPT / API 的状态变化，宕机、故障和恢复时提醒你。",
+  "runtime": "python",
+  "entry": "check.py",
+  "schedule": "*/15 * * * *",
+  "timeoutSec": 30,
+  "config": {},
+  "secrets": [],
+  "dedupeWindowMin": 720
+}

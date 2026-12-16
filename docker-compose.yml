@@ -1,0 +1,13 @@
+services:
+  zhigeng:
+    build: .
+    container_name: zhigeng
+    ports:
+      - "8765:8765"
+    environment:
+      # Leave empty to have a random token generated into ./data/access-token.txt.
+      ZHIGENG_TOKEN: "${ZHIGENG_TOKEN:-}"
+      ZHIGENG_TZ: "${ZHIGENG_TZ:-Asia/Shanghai}"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped

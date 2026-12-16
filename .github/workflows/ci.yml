@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Python syntax
+        run: python -m compileall -q zhigeng templates tests tools
+      - name: Check JavaScript syntax
+        run: |
+          node --check web/app.js
+          node --check web/sw.js
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+  package-windows:
+    name: Package Windows portable
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Verify tag matches app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $init = Get-Content zhigeng\__init__.py -Raw
+          $match = [regex]::Match($init, '__version__\s*=\s*"([^"]+)"')
+          if (-not $match.Success) { throw "Could not read __version__." }
+          $expected = "v" + $match.Groups[1].Value
+          if ($env:GITHUB_REF_NAME -ne $expected) {
+              throw "Tag $($env:GITHUB_REF_NAME) does not match app version $expected."
+          }
+      - name: Build Windows portable exe
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\packaging\build_windows.ps1 -Python python
+      - name: Smoke test packaged exe
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\packaging\smoke_test.ps1
+      - name: Generate SHA256 checksum
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path dist -Filter "Zhigeng-*-windows-x64.zip" | Select-Object -First 1
+          if (-not $zip) { throw "Release ZIP not found." }
+          $hash = (Get-FileHash -Path $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($zip.Name)" | Set-Content -Path "$($zip.FullName).sha256" -Encoding ascii
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhigeng-windows-x64
+          path: |
+            dist/Zhigeng-*-windows-x64.zip
+            dist/Zhigeng-*-windows-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    needs: package-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: zhigeng-windows-x64
+          path: dist
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(dist/Zhigeng-*-windows-x64.zip dist/Zhigeng-*-windows-x64.zip.sha256)
+          if [ "${#assets[@]}" -ne 2 ]; then
+            echo "Expected the release ZIP and its checksum, got ${#assets[@]} assets." >&2
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$REPO" "${assets[@]}" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" --repo "$REPO" --generate-notes --title "知更 ${TAG#v}"
+          fi

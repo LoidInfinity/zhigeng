@@ -1,0 +1,17 @@
+{
+  "id": "codex-reset",
+  "name": "Codex 额度重置",
+  "version": "1.0.0",
+  "description": "追踪 Tibo 公开的 Codex / ChatGPT Work 全体额度重置消息：预告和确认都会提醒。数据来自社区追踪站 codex-reset.com，非 OpenAI 官方。",
+  "runtime": "python",
+  "entry": "check.py",
+  "schedule": "*/5 * * * *",
+  "timeoutSec": 35,
+  "config": {
+    "feed_url": "https://codex-reset.com/api/feed?locale=zh",
+    "fallback_feed_url": "https://codex-reset.com/api/feed",
+    "include_banked": false
+  },
+  "secrets": [],
+  "dedupeWindowMin": 720
+}

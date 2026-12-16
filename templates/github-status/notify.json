@@ -1,0 +1,13 @@
+{
+  "id": "github-status",
+  "name": "GitHub 服务状态",
+  "version": "1.0.0",
+  "description": "关注 GitHub 是否宕机、出现新事件或恢复，只推送值得知道的变化。",
+  "runtime": "python",
+  "entry": "check.py",
+  "schedule": "*/15 * * * *",
+  "timeoutSec": 30,
+  "config": {},
+  "secrets": [],
+  "dedupeWindowMin": 720
+}

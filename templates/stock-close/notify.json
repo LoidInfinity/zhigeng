@@ -1,0 +1,15 @@
+{
+  "id": "stock-close",
+  "name": "A股收盘价",
+  "version": "1.0.0",
+  "description": "在工作日收盘后报告一只 A 股的收盘价、涨跌幅和成交额。可在配置里修改股票代码。",
+  "runtime": "python",
+  "entry": "check.py",
+  "schedule": "10 15 * * 1-5",
+  "timeoutSec": 30,
+  "config": {
+    "secid": "1.600519"
+  },
+  "secrets": [],
+  "dedupeWindowMin": 120
+}
