@@ -30,7 +30,7 @@ class RuntimePathTests(unittest.TestCase):
             ):
                 self.assertTrue(runtime_paths.is_frozen())
                 self.assertEqual(runtime_paths.resource_root(), root.resolve())
-                self.assertEqual(runtime_paths.python_for_scripts(), str(bundled))
+                self.assertEqual(runtime_paths.python_for_scripts(), str(bundled.resolve()))
                 self.assertNotEqual(runtime_paths.python_for_scripts(), sys.executable)
 
     def test_frozen_mode_never_returns_the_app_executable(self):
