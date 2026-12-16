@@ -1,5 +1,7 @@
 name: CI
 
+# This repository uses SHA-256 Git objects. actions/checkout must be v6.0.3 or
+# newer; older checkout releases fail before any step can run.
 on:
   push:
     branches: [main]
@@ -21,11 +23,11 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v6.0.3
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Check Python syntax
@@ -54,8 +56,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6.0.3
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Verify tag matches app version
@@ -85,7 +87,7 @@ jobs:
           $hash = (Get-FileHash -Path $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($zip.Name)" | Set-Content -Path "$($zip.FullName).sha256" -Encoding ascii
       - name: Upload Windows package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zhigeng-windows-x64
           path: |
@@ -103,7 +105,7 @@ jobs:
       contents: write
     steps:
       - name: Download Windows package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: zhigeng-windows-x64
           path: dist
