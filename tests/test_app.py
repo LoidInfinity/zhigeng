@@ -115,9 +115,9 @@ class AppTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="zhigeng-test-")
         self.app = App(Path(self.temp.name), start_scheduler=False)
         os.environ["ZHIGENG_TOKEN"] = "server-only-secret"
-        self.addCleanup(lambda: os.environ.pop("ZHIGENG_TOKEN", None))
-        self.addCleanup(self.app.shutdown)
         self.addCleanup(self.temp.cleanup)
+        self.addCleanup(self.app.shutdown)
+        self.addCleanup(lambda: os.environ.pop("ZHIGENG_TOKEN", None))
 
     def test_install_run_dedupe_and_state(self):
         source = self.app.install_files(files_for())

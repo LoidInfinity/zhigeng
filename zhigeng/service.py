@@ -147,11 +147,13 @@ class App:
             self.scheduler.start()
 
     # ---------------------------------------------------------------- lifecycle
-    def shutdown(self) -> None:
+    def shutdown(self, wait: bool = True) -> None:
         self._shutdown = True
         if self.scheduler:
             self.scheduler.stop()
-        self._executor.shutdown(wait=False, cancel_futures=True)
+            if wait and self.scheduler.is_alive():
+                self.scheduler.join(timeout=10)
+        self._executor.shutdown(wait=wait, cancel_futures=True)
 
     def _init_settings(self) -> None:
         timezone_name = self.store.get_setting("timezone")

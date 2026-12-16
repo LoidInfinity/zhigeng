@@ -51,8 +51,8 @@ class CodexResetTemplateTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="zhigeng-codex-reset-")
         self.app = App(Path(self.temp.name), start_scheduler=False)
-        self.addCleanup(self.app.shutdown)
         self.addCleanup(self.temp.cleanup)
+        self.addCleanup(self.app.shutdown)
         self.feed_server = FeedServer()
         self.thread = threading.Thread(target=self.feed_server.serve_forever, daemon=True)
         self.thread.start()
