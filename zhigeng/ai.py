@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -210,6 +211,11 @@ def generate_package(
         .replace("$schedule", schedule)
         .replace("$existing_ids", ", ".join(existing_ids) if existing_ids else "（暂无）")
     )
+    if os.environ.get("ZHIGENG_ANDROID") == "1":
+        system_prompt += (
+            "\n【Android 运行环境】当前运行在 Android 版，只支持 python 运行时；"
+            "禁止使用 node，即使满足用户需求也只能生成 Python 脚本。"
+        )
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": prompt},
@@ -237,6 +243,8 @@ def generate_package(
         read_manifest(files)
     except PackageError as exc:
         raise AIError(f"AI 生成的脚本包未通过校验：{exc}") from exc
+    if os.environ.get("ZHIGENG_ANDROID") == "1" and manifest["runtime"] != "python":
+        raise AIError("Android 版只支持 Python 监控脚本，不支持 Node.js，请重新生成。")
     summary = str(result.get("summary") or "").strip()[:300] or manifest.get("description", "")
     return {
         "summary": summary,

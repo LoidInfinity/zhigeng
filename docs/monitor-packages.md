@@ -40,7 +40,7 @@ my-monitor.zip
 | --- | --- |
 | `id` | 2–49 位小写字母、数字或连字符，且以字母或数字开头；作为主键和包目录名 |
 | `name` / `description` / `version` | 展示信息 |
-| `runtime` | `python` 或 `node` |
+| `runtime` | `python` 或 `node`；Android 版只支持 `python` |
 | `entry` | Python 必须是 `.py`；Node 必须是 `.js` / `.mjs` / `.cjs` |
 | `schedule` | 五段 cron：分 时 日 月 周，例如 `*/15 * * * *`、`10 15 * * 1-5` |
 | `timeoutSec` | 1–300 秒，默认 30 |
@@ -66,7 +66,11 @@ my-monitor.zip
 - `state` 是上次成功运行保存的内容，首次为 `{}`。
 - `now` 按服务设置的时区给出，格式为带时区的 ISO 8601 时间。
 - 上下文最大 24 KB；`state` 最大 16 KB。不要在这里保存大量历史数据。
-- 脚本不会继承服务端环境变量；它只能通过上下文拿到自己的配置、密钥和状态。
+- 桌面/服务器版本中，脚本不会继承服务端环境变量；它只能通过上下文拿到自己的配置、密钥和状态。Android 版在应用进程内执行，仍可读取应用进程环境变量，请只依赖上下文和明确的包内文件。
+
+## Android 运行时差异
+
+Android 应用只支持 `runtime: "python"`。脚本在应用进程内串行执行，不会启动独立解释器；Node 脚本无法安装或运行。超时通过线程中断尽力实现，阻塞在原生调用中的脚本可能无法及时终止。需要同时兼容桌面和 Android 的脚本，请只使用 Python 标准库和 `SIGNAL_CONTEXT` 上下文，不要依赖进程环境、后台线程或包目录之外的可写路径。
 
 ## 脚本的输出
 
@@ -118,7 +122,7 @@ print(json.dumps({
 
 ## 编写建议
 
-- 只使用 Python 标准库或 Node.js 内置模块，避免依赖用户的本地环境。
+- 只使用 Python 标准库或 Node.js 内置模块，避免依赖用户的本地环境；需要兼容 Android 时请使用 Python 标准库。
 - 所有网络请求都设置超时和明确的 User-Agent；抓取失败时向 stderr 输出清晰错误并返回非零状态。
 - 变化型监控把已通知事件保存到 `state`；定期报告可以在 `dedupeKey` 中加入日期或小时，避免重复推送。
 - 不要把凭据写死。需要密钥时在 `secrets` 中声明，并从 `ctx["secrets"]` 读取。
@@ -128,5 +132,6 @@ print(json.dumps({
 ## 相关文档
 
 - [通知渠道与 Webhook](channels.md)
+- [Android 应用](android.md)
 - [开发文档](development.md)
 - [贡献指南](../CONTRIBUTING.md)

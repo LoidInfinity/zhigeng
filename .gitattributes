@@ -4,4 +4,6 @@
 *.ps1 text eol=crlf
 *.png binary
 *.ico binary
+*.jar binary
+*.apk binary
 *.zip binary

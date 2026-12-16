@@ -51,7 +51,7 @@
 - 需要 HTTPS 或 localhost 的安全上下文，并需要用户授权通知权限；
 - 它适合在桌面端保持页面打开时作为辅助提醒。
 
-手机后台推送请使用 ntfy、Bark、Telegram、企业微信、飞书、钉钉或通用 Webhook。
+手机后台推送请使用 ntfy、Bark、Telegram、企业微信、飞书、钉钉或通用 Webhook。Android 应用同样使用这些外部渠道，应用自身只保留保持后台服务运行的系统通知。
 
 ## 排查
 

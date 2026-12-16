@@ -5,7 +5,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from zhigeng import ai as ai_module
 from zhigeng.runner import run_script
+from zhigeng.service import App, AppError
 
 
 def android_manifest(**overrides):
@@ -81,6 +83,52 @@ class AndroidRunnerTests(unittest.TestCase):
             )
             self.assertEqual(result["status"], "error")
             self.assertIn("Node", result["error"])
+
+    def test_android_rejects_installing_node_packages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = App(Path(directory), start_scheduler=False)
+            try:
+                with mock.patch.dict(os.environ, {"ZHIGENG_ANDROID": "1"}):
+                    with self.assertRaises(AppError) as raised:
+                        app.install_files(
+                            {
+                                "notify.json": android_manifest(
+                                    runtime="node", entry="check.js"
+                                ),
+                                "check.js": "console.log('test')",
+                            }
+                        )
+                self.assertIn("Node", str(raised.exception))
+            finally:
+                app.shutdown()
+
+    def test_android_rejects_ai_generated_node_package(self):
+        content = json.dumps(
+            {
+                "summary": "Node 测试",
+                "files": {
+                    "notify.json": json.dumps(
+                        android_manifest(runtime="node", entry="check.js")
+                    ),
+                    "check.js": "console.log('test')",
+                },
+            }
+        )
+        response = {"choices": [{"message": {"content": content}}]}
+        with mock.patch.object(
+            ai_module, "_chat_completion", return_value=response
+        ) as chat:
+            with mock.patch.dict(os.environ, {"ZHIGENG_ANDROID": "1"}):
+                with self.assertRaises(ai_module.AIError) as raised:
+                    ai_module.generate_package(
+                        {},
+                        "写一个 Node 监控",
+                        "0 0 * * *",
+                        timezone="Asia/Shanghai",
+                        existing_ids=[],
+                    )
+        self.assertIn("Node", str(raised.exception))
+        self.assertIn("Android 运行环境", chat.call_args.args[1][0]["content"])
 
 
 if __name__ == "__main__":

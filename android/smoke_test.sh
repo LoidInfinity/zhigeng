@@ -13,11 +13,11 @@ exec > >(tee "$LOG") 2>&1
 
 show_diagnostics() {
     echo "=== Android startup error file ==="
-    adb shell run-as "$PACKAGE" cat files/android-startup-error.txt 2>&1 || true
+    timeout 20 adb shell run-as "$PACKAGE" cat files/android-startup-error.txt 2>&1 || true
     echo "=== Recent logcat ==="
-    adb logcat -d -t 400 2>&1 | tail -n 200 || true
+    timeout 20 adb logcat -d -t 400 2>&1 | tail -n 200 || true
     echo "=== Zhigeng service ==="
-    adb shell dumpsys activity services "$PACKAGE" 2>&1 | head -n 80 || true
+    timeout 20 adb shell dumpsys activity services "$PACKAGE" 2>&1 | head -n 80 || true
 }
 
 emit_failure_annotation() {
@@ -40,14 +40,14 @@ PY
 trap emit_failure_annotation EXIT
 
 echo "=== Installing $APK ==="
-adb wait-for-device
-adb install -r "$APK"
+timeout 60 adb wait-for-device
+timeout 180 adb install -r "$APK"
 
 echo "=== Granting notification permission and launching ==="
-adb shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS || true
-adb shell am force-stop "$PACKAGE" || true
-adb shell run-as "$PACKAGE" rm -f files/android-startup-error.txt || true
-adb shell am start -W -n "$PACKAGE/.MainActivity"
+timeout 30 adb shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS || true
+timeout 30 adb shell am force-stop "$PACKAGE" || true
+timeout 30 adb shell run-as "$PACKAGE" rm -f files/android-startup-error.txt || true
+timeout 60 adb shell am start -W -n "$PACKAGE/.MainActivity"
 
 adb forward tcp:"$HOST_PORT" tcp:8765
 server_ready=0
@@ -56,7 +56,7 @@ for attempt in $(seq 1 90); do
         server_ready=1
         break
     fi
-    if ! adb shell pidof "$PACKAGE" >/dev/null 2>&1; then
+    if ! timeout 20 adb shell pidof "$PACKAGE" >/dev/null 2>&1; then
         echo "App process is not running while waiting for the Python server."
         show_diagnostics
         exit 1
@@ -71,17 +71,16 @@ fi
 echo "Health response: $(cat /tmp/zhigeng-health.json)"
 
 echo "=== Checking the foreground service ==="
-adb shell dumpsys activity services "$PACKAGE" | head -n 80 || true
+timeout 30 adb shell dumpsys activity services "$PACKAGE" | head -n 80 || true
 
 echo "=== Checking token and built-in templates ==="
-TOKEN="$(adb shell run-as "$PACKAGE" cat files/data/access-token.txt | tr -d '\r\n')"
+TOKEN="$(timeout 30 adb shell run-as "$PACKAGE" cat files/data/access-token.txt | tr -d '\r\n')"
 if [ -z "$TOKEN" ]; then
     echo "Access token file is missing or empty."
     show_diagnostics
     exit 1
 fi
 curl -fsS --max-time 5 -H "Authorization: Bearer $TOKEN" "$BASE_URL/api/state" -o /tmp/zhigeng-state.json
-unset TOKEN
 python3 - <<'PY'
 import json
 
@@ -94,15 +93,68 @@ if missing:
 print("Built-in templates loaded:", ", ".join(sorted(required)))
 PY
 
+echo "=== Running a Python monitor inside the app process ==="
+python3 - > /tmp/zhigeng-smoke-source.json <<'PY'
+import json
+
+manifest = {
+    "id": "android-smoke",
+    "name": "Android smoke",
+    "version": "1.0.0",
+    "description": "Verifies the Android in-process Python runner.",
+    "runtime": "python",
+    "entry": "check.py",
+    "schedule": "0 0 * * *",
+    "timeoutSec": 10,
+    "config": {},
+    "secrets": [],
+    "dedupeWindowMin": 0,
+}
+script = """import json
+print(json.dumps({
+    "notifications": [],
+    "state": {"ok": True},
+    "summary": "android-runner-ok",
+}, ensure_ascii=False))
+"""
+print(json.dumps({
+    "files": {
+        "notify.json": json.dumps(manifest, ensure_ascii=False),
+        "check.py": script,
+    }
+}, ensure_ascii=False))
+PY
+curl -fsS --max-time 15 \
+    -X POST \
+    -H "Authorization: Bearer $TOKEN" \
+    -H "Content-Type: application/json; charset=utf-8" \
+    --data-binary @/tmp/zhigeng-smoke-source.json \
+    "$BASE_URL/api/sources" -o /tmp/zhigeng-smoke-install.json
+curl -fsS --max-time 30 \
+    -X POST \
+    -H "Authorization: Bearer $TOKEN" \
+    "$BASE_URL/api/sources/android-smoke/run" -o /tmp/zhigeng-smoke-run.json
+unset TOKEN
+python3 - <<'PY'
+import json
+
+run = json.loads(open("/tmp/zhigeng-smoke-run.json", encoding="utf-8").read())["run"]
+if run.get("status") != "success":
+    raise SystemExit(f"In-process monitor failed: {run.get('error')}")
+if "android-runner-ok" not in (run.get("summary") or ""):
+    raise SystemExit(f"Unexpected in-process monitor summary: {run.get('summary')}")
+print("In-process monitor run:", run.get("status"), run.get("summary"))
+PY
+
 echo "=== Checking the authenticated WebView page ==="
 SOCKET=""
 for attempt in $(seq 1 30); do
-    PID="$(adb shell pidof "$PACKAGE" | tr -d '\r' | awk '{print $1}')"
+    PID="$(timeout 20 adb shell pidof "$PACKAGE" | tr -d '\r' | awk '{print $1}')"
     SOCKET="webview_devtools_remote_${PID}"
-    if adb shell cat /proc/net/unix | grep -q "$SOCKET"; then
+    if timeout 20 adb shell cat /proc/net/unix | grep -q "$SOCKET"; then
         break
     fi
-    SOCKET="$(adb shell cat /proc/net/unix | grep -o 'webview_devtools_remote_[0-9]*' | head -n1 | tr -d '\r' || true)"
+    SOCKET="$(timeout 20 adb shell cat /proc/net/unix | grep -o 'webview_devtools_remote_[0-9]*' | head -n1 | tr -d '\r' || true)"
     if [ -n "$SOCKET" ]; then
         break
     fi
@@ -142,6 +194,6 @@ if [[ "$PAGE_TITLE" != *"收件箱"* ]]; then
     exit 1
 fi
 
-adb exec-out screencap -p > android-smoke.png
+timeout 30 adb exec-out screencap -p > android-smoke.png
 echo "Captured android-smoke.png"
 echo "=== Android emulator smoke test passed ==="

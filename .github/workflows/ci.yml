@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: "22"
       - name: Check Python syntax
-        run: python -m compileall -q zhigeng templates tests tools
+        run: python -m compileall -q zhigeng templates tests tools android/app/src/main/python
       - name: Check JavaScript syntax
         run: |
           node --check web/app.js
@@ -111,6 +111,8 @@ jobs:
         with:
           python-version: "3.13"
       - uses: gradle/actions/setup-gradle@v6
+      - name: Check Android smoke script syntax
+        run: bash -n android/smoke_test.sh
       - name: Build debug APK
         working-directory: android
         run: |
@@ -145,6 +147,14 @@ jobs:
             dist/Zhigeng-*-android-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14
+      - name: Enable KVM for Android emulator
+        if: github.event_name != 'pull_request'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
       - name: Smoke test APK on Android emulator
         if: github.event_name != 'pull_request'
         uses: reactivecircus/android-emulator-runner@v2
@@ -154,6 +164,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
           script: bash android/smoke_test.sh
 
   release:

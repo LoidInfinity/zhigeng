@@ -12,8 +12,8 @@
 
 在 GitHub Issues 中提交问题时，请尽量提供：
 
-- 知更版本（`python -m zhigeng --version` 或 Release 包名）与运行方式（源码 / Docker / Windows 便携版）；
-- 操作系统、Python 版本；如果涉及 Node 脚本，也请提供 Node 版本；
+- 知更版本（`python -m zhigeng --version` 或 Release 包名）与运行方式（源码 / Docker / Windows 便携版 / Android 应用）；
+- 操作系统、Python 版本；如果涉及 Node 脚本，也请提供 Node 版本；Android 问题请提供系统版本和 ABI（通常为 `arm64-v8a`）；
 - 复现步骤、期望结果和实际结果；
 - 相关日志或截图。
 
@@ -45,6 +45,8 @@ node --check web/sw.js
 
 当前测试不访问外网，使用本地 mock 覆盖 AI 接口、Webhook 渠道、脚本运行和 HTTP API。详细的环境、架构和测试说明见 [开发文档](docs/development.md)。
 
+Android 相关改动需要 JDK 17、Android SDK Platform 35 和 Python 3.13。构建和模拟器冒烟测试方式见 [Android 应用文档](docs/android.md#构建)。CI 会构建 debug APK 并在 Android 模拟器上运行冒烟测试。
+
 ## 提交监控模板
 
 监控模板位于 `templates/<id>/`，每个目录包含：
@@ -72,19 +74,20 @@ templates/my-monitor/
 
 - 保持后端只依赖 Python 标准库；新增运行时依赖需要先讨论。
 - 前端不需要构建步骤，直接维护 `web/` 下的 HTML、CSS 和 JavaScript。
+- Android 端只在 `android/` 下维护 Gradle 工程和 Java/WebView/前台服务代码；Python 后端和前端仍以仓库根目录的源码为准，AGP 构建时会把它们同步进 APK assets。
 - 新增或修改 API、脚本包协议时，优先保持向后兼容；需要破坏性变更时先开 Issue。
 - 涉及脚本执行、认证、路径校验或网络请求的改动，请同时补充安全方面的测试或说明。
 - 界面、交互或协议变更请同步更新 README 和 `docs/`。
-- 不要提交 `data/`、`dist/`、`.build-venv/`、`__pycache__/`、真实令牌或任何数据库文件。
+- 不要提交 `data/`、`dist/`、`.build-venv/`、`.gradle/`、`local.properties`、Android 构建输出、签名密钥、真实令牌或任何数据库文件。
 
 ## Pull Request
 
 1. 从 `main` 创建分支，保持一次 PR 聚焦一个主题。
 2. 补充或更新测试、文档。
-3. 确认本地测试、前端语法检查通过；修改 Windows 打包相关内容时，也运行 `packaging/smoke_test.ps1`（需要先构建）。
+3. 确认本地测试和前端语法检查通过；修改 Windows 打包相关内容时运行 `packaging/smoke_test.ps1`（需要先构建）；修改 Android 相关内容时运行 Gradle 构建，条件允许时在模拟器或真机上运行 `android/smoke_test.sh`。
 4. 在 PR 描述中说明改动内容、测试方式和可能的影响。
 
-CI 会在推送和 PR 时运行测试与 Windows 打包检查，具体任务见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。
+CI 会在推送和 PR 时运行测试、Windows 打包和 Android APK 构建；推送、标签和手动触发时还会运行 Android 模拟器冒烟测试。具体任务见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。
 
 ## 安全问题
 

@@ -116,6 +116,11 @@ def run_script(
     manifest: dict[str, Any],
     context: dict[str, Any],
 ) -> dict[str, Any]:
+    if os.environ.get("ZHIGENG_ANDROID") == "1":
+        from .runner_android import run_script_android
+
+        return run_script_android(package_dir, manifest, context)
+
     runtime = manifest["runtime"]
     entry = Path(package_dir) / manifest["entry"]
     env = _safe_environment(context)

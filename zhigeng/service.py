@@ -141,7 +141,10 @@ class App:
         self._templates = self._load_templates()
         self._ensure_next_runs()
 
-        self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="zhigeng-run")
+        max_workers = 1 if os.environ.get("ZHIGENG_ANDROID") == "1" else 4
+        self._executor = ThreadPoolExecutor(
+            max_workers=max_workers, thread_name_prefix="zhigeng-run"
+        )
         self.scheduler = Scheduler(self) if start_scheduler else None
         if self.scheduler:
             self.scheduler.start()
@@ -478,6 +481,8 @@ class App:
             manifest = read_manifest(files)
         except PackageError as exc:
             raise AppError(str(exc)) from exc
+        if os.environ.get("ZHIGENG_ANDROID") == "1" and manifest["runtime"] != "python":
+            raise AppError("Android 版暂不支持 Node.js 监控脚本，请使用 Python 脚本")
         source_id = manifest["id"]
         if self.store.get_source(source_id):
             raise AppError(f"监控 ID “{source_id}” 已存在，请删除原监控或修改新包里的 id", 409)
