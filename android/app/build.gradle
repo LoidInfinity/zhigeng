@@ -1,0 +1,111 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import javax.inject.Inject
+
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+def versionFile = new File(rootProject.projectDir.parentFile, 'zhigeng/__init__.py')
+def versionMatcher = versionFile.getText('UTF-8') =~ /__version__\s*=\s*"([^"]+)"/
+if (!versionMatcher.find()) {
+    throw new GradleException('Could not read the Zhigeng version from zhigeng/__init__.py')
+}
+def zhigengVersion = versionMatcher.group(1)
+def versionBits = zhigengVersion.tokenize('.')
+int zhigengVersionCode = 1
+try {
+    int major = versionBits[0].replaceAll(/\D.*$/, '') as int
+    int minor = versionBits[1].replaceAll(/\D.*$/, '') as int
+    int patch = versionBits[2].replaceAll(/\D.*$/, '') as int
+    zhigengVersionCode = major * 10000 + minor * 100 + patch
+} catch (Exception ignored) {
+    zhigengVersionCode = 1
+}
+
+android {
+    namespace 'io.github.loidinfinity.zhigeng'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.loidinfinity.zhigeng'
+        minSdk 29
+        targetSdk 34
+        versionCode zhigengVersionCode
+        versionName zhigengVersion
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = '3.13'
+        buildPython(project.findProperty('zhigengBuildPython') ?: 'python')
+    }
+}
+
+abstract class SyncBackendAssets extends DefaultTask {
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getZhigengDir()
+
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getWebDir()
+
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getTemplatesDir()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @Inject
+    abstract FileSystemOperations getFs()
+
+    @TaskAction
+    void sync() {
+        fs.sync { spec ->
+            spec.from(zhigengDir.get().asFile) { into 'zhigeng' }
+            spec.from(webDir.get().asFile) { into 'web' }
+            spec.from(templatesDir.get().asFile) { into 'templates' }
+            spec.into(outputDir.get().asFile)
+            spec.exclude '**/__pycache__/**', '**/*.pyc', '**/.DS_Store'
+        }
+    }
+}
+
+def repoRoot = rootProject.projectDir.parentFile
+def syncBackendAssets = tasks.register('syncBackendAssets', SyncBackendAssets) {
+    zhigengDir.set(layout.projectDirectory.dir('../../zhigeng'))
+    webDir.set(layout.projectDirectory.dir('../../web'))
+    templatesDir.set(layout.projectDirectory.dir('../../templates'))
+    outputDir.set(layout.buildDirectory.dir('generated/zhigengAssets'))
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(syncBackendAssets) { it.outputDir }
+    }
+}

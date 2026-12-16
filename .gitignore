@@ -50,6 +50,15 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Android / Gradle
+.gradle/
+.kotlin/
+local.properties
+android/.cxx/
+android/.externalNativeBuild/
+*.jks
+*.keystore
+
 # OS / editors
 .DS_Store
 Thumbs.db

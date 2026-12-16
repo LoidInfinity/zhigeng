@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.Zhigeng" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/zhigeng_cream</item>
+        <item name="android:statusBarColor">@color/zhigeng_cream</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/zhigeng_cream</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">@color/zhigeng_green</item>
+    </style>
+</resources>

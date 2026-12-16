@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">知更</string>
+    <string name="loading">正在启动知更…</string>
+    <string name="service_channel_name">后台服务</string>
+    <string name="service_channel_description">保持定时监控和通知运行</string>
+    <string name="service_notification_title">知更正在运行</string>
+    <string name="service_notification_text">监控与通知在后台运行</string>
+</resources>

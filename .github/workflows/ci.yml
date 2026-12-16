@@ -96,9 +96,52 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  package-android:
+    name: Package Android APK
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+      - name: Rename and checksum APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^__version__ = "\([^"]*\)"/\1/p' zhigeng/__init__.py)"
+          test -n "$version"
+          apk="$(find android/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n1)"
+          test -n "$apk"
+          mkdir -p dist
+          out="dist/Zhigeng-${version}-android-debug.apk"
+          cp "$apk" "$out"
+          (cd dist && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
+          ls -l "$out"
+      - name: Upload Android package
+        uses: actions/upload-artifact@v7
+        with:
+          name: zhigeng-android-apk
+          path: |
+            dist/Zhigeng-*-android-debug.apk
+            dist/Zhigeng-*-android-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
+
   release:
     name: Publish GitHub Release
-    needs: package-windows
+    needs: [package-windows, package-android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -109,6 +152,11 @@ jobs:
         with:
           name: zhigeng-windows-x64
           path: dist
+      - name: Download Android package
+        uses: actions/download-artifact@v8
+        with:
+          name: zhigeng-android-apk
+          path: android-dist
       - name: Publish release
         shell: bash
         env:
@@ -118,9 +166,9 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          assets=(dist/Zhigeng-*-windows-x64.zip dist/Zhigeng-*-windows-x64.zip.sha256)
-          if [ "${#assets[@]}" -ne 2 ]; then
-            echo "Expected the release ZIP and its checksum, got ${#assets[@]} assets." >&2
+          assets=(dist/Zhigeng-*-windows-x64.zip dist/Zhigeng-*-windows-x64.zip.sha256 android-dist/Zhigeng-*-android-debug.apk android-dist/Zhigeng-*-android-debug.apk.sha256)
+          if [ "${#assets[@]}" -ne 4 ]; then
+            echo "Expected the Windows and Android packages and their checksums, got ${#assets[@]} assets." >&2
             exit 1
           fi
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
